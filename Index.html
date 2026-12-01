@@ -1,0 +1,2370 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>첫 월급 10년 시뮬레이터</title>
+  <style>
+    /* ==========================================================================
+       1. 기본 디자인 토큰 & 종이 질감 바탕
+       ========================================================================== */
+    :root {
+      --ink: #222222;
+      --ink-soft: #4e4a44;
+      --ink-muted: #787269;
+      --paper: #f6f1e7;
+      --paper-card: #fffdf8;
+      --paper-warm: #f0e7d5;
+      --accent-yellow: #f5cd5c;
+      --accent-coral: #e46f54;
+      --accent-green: #58966b;
+      --accent-blue: #4c7fa3;
+      --accent-purple: #8768a8;
+      --border-w: 2px;
+      --shadow-sticker: 4px 4px 0px #222222;
+      --shadow-sticker-sm: 2px 2px 0px #222222;
+      --radius-card: 16px;
+      --radius-btn: 12px;
+      --font-hand: "Nanum Pen Script", "Gaegu", "Hi Melody", "Bradley Hand", "Chalkboard SE", "Apple SD Gothic Neo", "Malgun Gothic", cursive, sans-serif;
+      --font-body: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, -apple-system, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      overflow-x: hidden;
+      color: var(--ink);
+      font-family: var(--font-body);
+      background-color: var(--paper);
+      /* 종이 질감(미세한 도트 + 따뜻한 그라데이션) */
+      background-image:
+        radial-gradient(rgba(34, 34, 34, 0.06) 1px, transparent 1px),
+        radial-gradient(rgba(160, 130, 90, 0.08) 1px, transparent 1px),
+        linear-gradient(180deg, #f8f3e9 0%, #f2eadb 100%);
+      background-size: 22px 22px, 11px 11px, 100% 100%;
+      background-position: 0 0, 5px 5px, 0 0;
+      line-height: 1.5;
+    }
+
+    /* 미세한 종이 노이즈 오버레이 (SVG 데이터 URI, 외부 리소스 없음) */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.25;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.28'/%3E%3C/svg%3E");
+    }
+
+    .app-wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 18px 14px 40px;
+    }
+
+    @media (min-width: 640px) {
+      .app-wrap {
+        padding: 28px 24px 56px;
+      }
+    }
+
+    /* ==========================================================================
+       2. 헤더 & 손글씨 느낌 제목
+       ========================================================================== */
+    .header {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .header-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .title-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      width: fit-content;
+      padding: 3px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--accent-yellow);
+      border: var(--border-w) solid var(--ink);
+      border-radius: 999px;
+      box-shadow: var(--shadow-sticker-sm);
+      transform: rotate(-1.2deg);
+    }
+
+    h1.hand-title {
+      margin: 4px 0 0;
+      font-family: var(--font-hand);
+      font-size: clamp(28px, 6.5vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--ink);
+      position: relative;
+      display: inline-block;
+    }
+
+    .title-underline {
+      display: block;
+      width: 100%;
+      max-width: 340px;
+      height: 10px;
+      margin-top: -2px;
+    }
+
+    .intro-box {
+      background: var(--paper-card);
+      border: var(--border-w) solid var(--ink);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-sticker-sm);
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: var(--ink-soft);
+      position: relative;
+    }
+
+    .intro-box strong {
+      color: var(--ink);
+    }
+
+    .intro-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 800;
+      background: var(--ink);
+      color: #fffdf8;
+      padding: 2px 8px;
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+
+    .intro-lines {
+      margin: 0;
+      line-height: 1.55;
+    }
+
+    /* ==========================================================================
+       3. 스티커 카드 & 버튼 공통 스타일
+       ========================================================================== */
+    .sticker-card {
+      background: var(--paper-card);
+      border: var(--border-w) solid var(--ink);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-sticker);
+      padding: 16px;
+      position: relative;
+    }
+
+    /* 마스킹 테이프 장식 */
+    .tape::before {
+      content: "";
+      position: absolute;
+      top: -9px;
+      left: 50%;
+      transform: translateX(-50%) rotate(-1.5deg);
+      width: 68px;
+      height: 16px;
+      background: rgba(245, 205, 92, 0.72);
+      border: 1.5px solid rgba(34, 34, 34, 0.35);
+      border-radius: 3px;
+      pointer-events: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 13px;
+      font-family: var(--font-body);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      background: var(--paper-card);
+      border: var(--border-w) solid var(--ink);
+      border-radius: var(--radius-btn);
+      box-shadow: var(--shadow-sticker-sm);
+      cursor: pointer;
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background-color 0.15s ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: var(--paper-warm);
+    }
+
+    .btn:active {
+      transform: translate(2px, 2px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    .btn.active,
+    .btn.primary {
+      background: var(--ink);
+      color: #fffdf8;
+    }
+
+    .btn.yellow {
+      background: var(--accent-yellow);
+      color: var(--ink);
+    }
+
+    .btn.coral {
+      background: var(--accent-coral);
+      color: #fffdf8;
+    }
+
+    .btn.green {
+      background: var(--accent-green);
+      color: #fffdf8;
+    }
+
+    .btn.small {
+      min-height: 34px;
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 9px;
+    }
+
+    /* ==========================================================================
+       4. 상단 핵심 지표 카드 (월 실수령액 · 매달 남는 돈 · 10년 자산 · 목표 도달)
+       ========================================================================== */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 720px) {
+      .summary-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+      }
+    }
+
+    .stat-card {
+      background: var(--paper-card);
+      border: var(--border-w) solid var(--ink);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sticker-sm);
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .stat-card.tint-yellow { background: #fff9e6; }
+    .stat-card.tint-green  { background: #eef7f0; }
+    .stat-card.tint-blue   { background: #eef5fa; }
+    .stat-card.tint-coral  { background: #fdf0ec; }
+
+    .stat-label {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-value {
+      font-size: clamp(18px, 4.4vw, 22px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      word-break: keep-all;
+    }
+
+    .stat-sub {
+      font-size: 11.5px;
+      color: var(--ink-soft);
+      line-height: 1.35;
+    }
+
+    .stat-sub.warn {
+      color: #c23b22;
+      font-weight: 700;
+    }
+
+    /* ==========================================================================
+       5. 메인 레이아웃 (그래프 + 조작 패널)
+       ========================================================================== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 860px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr);
+        align-items: start;
+      }
+    }
+
+    /* 그래프 영역 */
+    .chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-bottom: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1.5px solid var(--ink);
+      display: inline-block;
+    }
+
+    .legend-line {
+      width: 16px;
+      height: 0;
+      border-top: 2.5px dashed var(--accent-coral);
+      display: inline-block;
+    }
+
+    .canvas-box {
+      position: relative;
+      width: 100%;
+      height: 300px;
+      background: #fffefb;
+      border: var(--border-w) solid var(--ink);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    @media (min-width: 640px) {
+      .canvas-box {
+        height: 340px;
+      }
+    }
+
+    #assetCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: manipulation;
+      cursor: pointer;
+    }
+
+    /* 캔버스 툴팁 */
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: var(--ink);
+      color: #fffdf8;
+      padding: 8px 10px;
+      border-radius: 10px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      box-shadow: 2px 3px 8px rgba(0, 0, 0, 0.2);
+      opacity: 0;
+      transform: translate(-50%, -105%);
+      transition: opacity 0.12s ease;
+      z-index: 5;
+      min-width: 145px;
+      white-space: nowrap;
+    }
+
+    .chart-tooltip.visible {
+      opacity: 1;
+    }
+
+    /* 재생 컨트롤 바 */
+    .playback-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1.5px dashed rgba(34, 34, 34, 0.22);
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* ==========================================================================
+       6. 슬라이더 조작 패널
+       ========================================================================== */
+    .slider-list {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .slider-item {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .slider-name {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .slider-desc {
+      font-size: 11px;
+      color: var(--ink-muted);
+      font-weight: 500;
+    }
+
+    .slider-val {
+      font-size: 14px;
+      font-weight: 800;
+      background: var(--paper-warm);
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      padding: 1px 8px;
+      white-space: nowrap;
+    }
+
+    /* 커스텀 종이/잉크 레인지 슬라이더 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 10px;
+      background: var(--paper-warm);
+      border: 1.8px solid var(--ink);
+      border-radius: 999px;
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-yellow);
+      border: 2.2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(1.1);
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent-yellow);
+      border: 2.2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      cursor: pointer;
+    }
+
+    /* 사건 단추 섹션 */
+    .events-box {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1.5px dashed rgba(34, 34, 34, 0.22);
+    }
+
+    .events-title {
+      font-size: 13px;
+      font-weight: 800;
+      margin: 0 0 8px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .event-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+
+    .event-btn {
+      width: 100%;
+      justify-content: space-between;
+      text-align: left;
+      padding: 8px 11px;
+      font-size: 12.5px;
+    }
+
+    .event-btn .ev-tag {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      border: 1.5px solid var(--ink);
+      background: var(--paper-warm);
+      color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .event-btn.active {
+      background: var(--accent-yellow);
+      color: var(--ink);
+    }
+
+    .event-btn.active .ev-tag {
+      background: var(--ink);
+      color: #fffdf8;
+    }
+
+    /* ==========================================================================
+       7. 하단 카드: 커피 절약 비교 & 목표 시점 + A·B 비교 + PNG 저장
+       ========================================================================== */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+
+    @media (min-width: 720px) {
+      .bottom-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .coffee-highlight {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .coffee-num {
+      font-size: clamp(20px, 5vw, 26px);
+      font-weight: 900;
+      color: #c84c31;
+      letter-spacing: -0.02em;
+    }
+
+    .goal-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    .goal-progress-wrap {
+      margin-top: 10px;
+      background: var(--paper-warm);
+      border: 1.8px solid var(--ink);
+      border-radius: 999px;
+      height: 16px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .goal-progress-fill {
+      height: 100%;
+      background: repeating-linear-gradient(
+        -45deg,
+        var(--accent-green),
+        var(--accent-green) 8px,
+        #6bab7f 8px,
+        #6bab7f 16px
+      );
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    /* A · B 비교 및 저장 도구 바 */
+    .tools-card {
+      margin-bottom: 16px;
+    }
+
+    .tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .ab-panel {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1.5px dashed rgba(34, 34, 34, 0.25);
+      display: none;
+    }
+
+    .ab-panel.open {
+      display: block;
+    }
+
+    .ab-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    @media (min-width: 600px) {
+      .ab-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .ab-slot {
+      background: #fffefb;
+      border: var(--border-w) solid var(--ink);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: var(--shadow-sticker-sm);
+    }
+
+    .ab-slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    .ab-diff-banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.8px solid var(--ink);
+      background: #fff9e6;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    /* ==========================================================================
+       8. 계산식 보기 (접기) & 푸터
+       ========================================================================== */
+    details.formula-box {
+      background: var(--paper-card);
+      border: var(--border-w) solid var(--ink);
+      border-radius: var(--radius-card);
+      box-shadow: var(--shadow-sticker-sm);
+      padding: 12px 16px;
+      margin-bottom: 20px;
+    }
+
+    details.formula-box summary {
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+    }
+
+    details.formula-box summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.formula-box summary::after {
+      content: "열기 ▾";
+      font-size: 12px;
+      padding: 2px 8px;
+      border: 1.5px solid var(--ink);
+      border-radius: 8px;
+      background: var(--paper-warm);
+    }
+
+    details.formula-box[open] summary::after {
+      content: "접기 ▴";
+    }
+
+    .formula-content {
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1.5px dashed rgba(34, 34, 34, 0.25);
+      font-size: 13px;
+      color: var(--ink-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .formula-code {
+      background: var(--paper-warm);
+      border: 1.5px solid rgba(34, 34, 34, 0.35);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      color: var(--ink);
+      overflow-x: auto;
+      line-height: 1.6;
+    }
+
+    footer.footer {
+      text-align: center;
+      padding: 8px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .disclaimer {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .ai-credit {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin: 0;
+    }
+
+    /* 토스트 알림 (alert 대신 사용) */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: var(--ink);
+      color: #fffdf8;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 99;
+      max-width: calc(100vw - 32px);
+      text-align: center;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <!-- ==================== 1. 헤더 & 두 줄 설명 ==================== -->
+    <header class="header">
+      <div class="header-top">
+        <div class="title-group">
+          <span class="title-badge">✏️ 10년 통장 미리보기</span>
+          <h1 class="hand-title">
+            첫 월급 10년 시뮬레이터
+            <!-- 손글씨 밑줄 SVG -->
+            <svg class="title-underline" viewBox="0 0 320 12" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <path d="M3 8.5C68 3.2 185 2.5 317 7.2" stroke="#222222" stroke-width="3" stroke-linecap="round"/>
+              <path d="M18 10.5C95 7.5 210 6.5 298 9.8" stroke="#f5cd5c" stroke-width="3" stroke-linecap="round"/>
+            </svg>
+          </h1>
+        </div>
+        <button id="soundToggleBtn" class="btn small" type="button" aria-pressed="true">
+          🔊 소리 켜짐
+        </button>
+      </div>
+
+      <div class="intro-box">
+        <span class="intro-label">이 시뮬레이터는 무엇을 보여 주나</span>
+        <p class="intro-lines">
+          취업 뒤 첫 연봉과 매달 고정비·생활비·저축 비율을 넣으면 <strong>10년 동안 통장에 쌓이는 원금과 월 복리 이자</strong>를 한눈에 보여 줍니다.<br />
+          하루 커피 한 잔(4,500원)을 아꼈을 때의 차이와 목표 금액 도달 시점, 예상치 못한 인생 사건의 영향까지 바로 비교해 볼 수 있습니다.
+        </p>
+      </div>
+    </header>
+
+    <!-- ==================== 2. 상단 핵심 요약 카드 ==================== -->
+    <section class="summary-grid" aria-label="월급 및 10년 자산 요약">
+      <div class="stat-card tint-yellow">
+        <span class="stat-label">💵 월 실수령액 (세후)</span>
+        <span class="stat-value" id="valNetMonthly">-</span>
+        <span class="stat-sub" id="subNetDetail">4대보험·소득세 공제</span>
+      </div>
+      <div class="stat-card tint-green">
+        <span class="stat-label">🪙 매달 남는 돈</span>
+        <span class="stat-value" id="valSurplus">-</span>
+        <span class="stat-sub" id="subSavingActual">실제 월 저축액: -</span>
+      </div>
+      <div class="stat-card tint-blue">
+        <span class="stat-label">🏦 10년 뒤 예상 자산</span>
+        <span class="stat-value" id="valTotal10">-</span>
+        <span class="stat-sub" id="subInterest10">원금 + 이자</span>
+      </div>
+      <div class="stat-card tint-coral">
+        <span class="stat-label">🚩 목표 도달 시점</span>
+        <span class="stat-value" id="valGoalReach">-</span>
+        <span class="stat-sub" id="subGoalTarget">목표: 1억 원</span>
+      </div>
+    </section>
+
+    <!-- ==================== 3. 메인: 그래프 + 슬라이더/사건 ==================== -->
+    <main class="main-grid">
+      <!-- 왼쪽: 10년 자산 막대 그래프 카드 -->
+      <section class="sticker-card tape" aria-label="10년 자산 그래프">
+        <div class="chart-header">
+          <h2 class="section-title">📊 10년 동안 쌓이는 자산</h2>
+          <span id="simYearBadge" style="font-size:12px;font-weight:800;padding:3px 9px;border:1.5px solid #222;border-radius:999px;background:#fff9e6;">
+            10년차 완료
+          </span>
+        </div>
+
+        <div class="legend-row">
+          <span class="legend-item"><span class="legend-swatch" style="background:#58966b;"></span>저축 원금</span>
+          <span class="legend-item"><span class="legend-swatch" style="background:#f5cd5c;"></span>복리 이자</span>
+          <span class="legend-item"><span class="legend-line"></span>커피 1잔 줄이면</span>
+          <span class="legend-item">🚩 목표 도달 해</span>
+        </div>
+
+        <div class="canvas-box" id="canvasBox">
+          <canvas id="assetCanvas" aria-label="10년 자산 막대 그래프"></canvas>
+          <div id="chartTooltip" class="chart-tooltip" role="status"></div>
+        </div>
+
+        <!-- 재생 · 일시정지 · 속도 · 처음부터 -->
+        <div class="playback-bar">
+          <div class="btn-group">
+            <button id="playPauseBtn" class="btn small primary" type="button">⏸ 일시정지</button>
+            <button id="restartBtn" class="btn small" type="button">↺ 처음부터</button>
+          </div>
+          <div class="btn-group" aria-label="재생 속도">
+            <button class="btn small speed-btn active" data-speed="1" type="button">×1</button>
+            <button class="btn small speed-btn" data-speed="2" type="button">×2</button>
+            <button class="btn small speed-btn" data-speed="4" type="button">×4</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 오른쪽: 슬라이더 & 사건 단추 카드 -->
+      <section class="sticker-card" aria-label="조건 설정">
+        <div class="chart-header" style="margin-bottom:12px;">
+          <h2 class="section-title">🎛️ 내 월급·지출 설정</h2>
+          <button id="resetDefaultBtn" class="btn small" type="button">기본값</button>
+        </div>
+
+        <div class="slider-list">
+          <!-- 연봉 -->
+          <div class="slider-item">
+            <div class="slider-head">
+              <div>
+                <span class="slider-name">연봉 (세전)</span>
+                <span class="slider-desc">2,400~5,000만 원</span>
+              </div>
+              <span class="slider-val" id="dispSalary">3,200만 원</span>
+            </div>
+            <input id="slSalary" type="range" min="2400" max="5000" step="100" value="3200" aria-label="연봉" />
+          </div>
+
+          <!-- 월 고정비 -->
+          <div class="slider-item">
+            <div class="slider-head">
+              <div>
+                <span class="slider-name">월 고정비</span>
+                <span class="slider-desc">월세 · 통신 · 교통</span>
+              </div>
+              <span class="slider-val" id="dispFixed">70만 원</span>
+            </div>
+            <input id="slFixed" type="range" min="0" max="200" step="5" value="70" aria-label="월 고정비" />
+          </div>
+
+          <!-- 월 생활비 -->
+          <div class="slider-item">
+            <div class="slider-head">
+              <div>
+                <span class="slider-name">월 생활비</span>
+                <span class="slider-desc">식비 · 여가 · 쇼핑</span>
+              </div>
+              <span class="slider-val" id="dispLiving">60만 원</span>
+            </div>
+            <input id="slLiving" type="range" min="0" max="200" step="5" value="60" aria-label="월 생활비" />
+          </div>
+
+          <!-- 저축 비율 -->
+          <div class="slider-item">
+            <div class="slider-head">
+              <div>
+                <span class="slider-name">저축 비율</span>
+                <span class="slider-desc">실수령액 대비 목표</span>
+              </div>
+              <span class="slider-val" id="dispSaveRate">40%</span>
+            </div>
+            <input id="slSaveRate" type="range" min="0" max="100" step="5" value="40" aria-label="저축 비율" />
+          </div>
+
+          <!-- 적금 금리 -->
+          <div class="slider-item">
+            <div class="slider-head">
+              <div>
+                <span class="slider-name">적금 금리</span>
+                <span class="slider-desc">연 이율 (월 복리)</span>
+              </div>
+              <span class="slider-val" id="dispInterest">3.5%</span>
+            </div>
+            <input id="slInterest" type="range" min="0.5" max="10.0" step="0.1" value="3.5" aria-label="적금 금리" />
+          </div>
+        </div>
+
+        <!-- 결과를 크게 흔드는 사건 단추 3개 -->
+        <div class="events-box">
+          <div class="events-title">
+            <span>⚡ 결과를 흔드는 사건 (눌러서 적용)</span>
+          </div>
+          <div class="event-grid">
+            <button id="evRaiseBtn" class="btn event-btn" type="button" aria-pressed="false">
+              <span>🚀 매년 연봉 5% 인상</span>
+              <span class="ev-tag">꺼짐</span>
+            </button>
+            <button id="evRentBtn" class="btn event-btn" type="button" aria-pressed="false">
+              <span>🏠 3년차 이사·월세 +20만</span>
+              <span class="ev-tag">꺼짐</span>
+            </button>
+            <button id="evEmergencyBtn" class="btn event-btn" type="button" aria-pressed="false">
+              <span>🏥 5년차 목돈 지출 -1,000만</span>
+              <span class="ev-tag">꺼짐</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== 4. 커피 비교 & 목표 시점 카드 ==================== -->
+    <section class="bottom-grid">
+      <div class="sticker-card coffee-highlight">
+        <h2 class="section-title">☕ 커피 하루 한 잔(4,500원)을 줄이면?</h2>
+        <div style="font-size:13px;color:var(--ink-soft);">
+          매일 4,500원(월 <strong>13.5만 원</strong>)을 같은 금리로 10년간 더 모으면
+        </div>
+        <div class="coffee-num" id="coffeeExtraText">+1,939만 원 더 쌓여요</div>
+        <div style="font-size:12.5px;color:var(--ink-soft);" id="coffeeTotalDetail">
+          10년 뒤 총 자산: - (목표 도달 시점 변화: -)
+        </div>
+      </div>
+
+      <div class="sticker-card">
+        <h2 class="section-title">🎯 목표 금액 도달 시점</h2>
+        <div class="goal-chips" aria-label="목표 금액 선택">
+          <button class="btn small goal-btn" data-goal="5000" type="button">5천만 원</button>
+          <button class="btn small goal-btn active" data-goal="10000" type="button">1억 원</button>
+          <button class="btn small goal-btn" data-goal="15000" type="button">1.5억 원</button>
+          <button class="btn small goal-btn" data-goal="20000" type="button">2억 원</button>
+        </div>
+        <div class="goal-progress-wrap" aria-label="목표 달성률 막대">
+          <div class="goal-progress-fill" id="goalProgressFill"></div>
+        </div>
+        <div style="margin-top:8px;font-size:13px;color:var(--ink-soft);" id="goalSummaryText">
+          현재 조건으로 목표 금액까지 걸리는 기간을 계산 중입니다.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5. A·B 비교 & PNG 카드 저장 ==================== -->
+    <section class="sticker-card tools-card" aria-label="시나리오 비교 및 이미지 저장">
+      <div class="tools-row">
+        <div class="btn-group">
+          <button id="saveABtn" class="btn small yellow" type="button">📌 A 설정 저장</button>
+          <button id="saveBBtn" class="btn small yellow" type="button">📌 B 설정 저장</button>
+          <button id="compareABBtn" class="btn small" type="button">⚖️ A · B 나란히 비교</button>
+        </div>
+        <button id="exportPngBtn" class="btn small green" type="button">🖼️ 한 장 카드 그림(PNG) 저장</button>
+      </div>
+
+      <div id="abPanel" class="ab-panel">
+        <div class="ab-grid">
+          <div class="ab-slot" id="slotA">
+            <div class="ab-slot-head">
+              <span>🅰️ 시나리오 A</span>
+              <button id="loadABtn" class="btn small" type="button" style="display:none;">불러오기</button>
+            </div>
+            <div id="slotAContent" style="font-size:12.5px;color:var(--ink-soft);">
+              아직 저장되지 않았습니다. 위에서 [A 설정 저장]을 눌러 주세요.
+            </div>
+          </div>
+          <div class="ab-slot" id="slotB">
+            <div class="ab-slot-head">
+              <span>🅱️ 시나리오 B</span>
+              <button id="loadBBtn" class="btn small" type="button" style="display:none;">불러오기</button>
+            </div>
+            <div id="slotBContent" style="font-size:12.5px;color:var(--ink-soft);">
+              아직 저장되지 않았습니다. 위에서 [B 설정 저장]을 눌러 주세요.
+            </div>
+          </div>
+        </div>
+        <div id="abDiffBanner" class="ab-diff-banner" style="display:none;"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 6. 계산식 보기 (접기) ==================== -->
+    <details class="formula-box">
+      <summary>📐 계산식 보기 (근사식 · 월 복리 규칙 그대로 공개)</summary>
+      <div class="formula-content">
+        <div>
+          <strong>1) 월 실수령액 (4대 보험 + 소득세 대략 근사식)</strong>
+          <div class="formula-code">
+월 세전 급여 = 연봉(만 원) ÷ 12
+4대 보험 공제율 ≈ 9.4% (국민연금 4.5% + 건강 3.545% + 장기요양 0.455% + 고용 0.9%)
+소득세·지방소득세 근사율 ≈ 1.2% + max(0, (연봉 - 2400) ÷ 2600) × 4.3%
+총 공제율 = 4대 보험 공제율 + 소득세 근사율 (연봉 2,400만 약 10.6% ~ 5,000만 약 14.9%)
+월 실수령액 = 월 세전 급여 × (1 - 총 공제율)
+          </div>
+        </div>
+        <div>
+          <strong>2) 매달 남는 돈과 실제 월 저축액</strong>
+          <div class="formula-code">
+매달 남는 돈 = 월 실수령액 - 월 고정비 - 월 생활비
+희망 월 저축액 = 월 실수령액 × (저축 비율 ÷ 100)
+실제 월 저축액 = max(0, min(매달 남는 돈, 희망 월 저축액))
+※ 남는 돈보다 희망 저축액이 크면, 남는 돈 한도까지만 저축합니다.
+          </div>
+        </div>
+        <div>
+          <strong>3) 10년(120개월) 월 복리 적립식</strong>
+          <div class="formula-code">
+월 이율 r = (적금 금리 ÷ 100) ÷ 12
+매달 잔액(t) = 잔액(t - 1) × (1 + r) + 실제 월 저축액(t)
+누적 원금(t) = 누적 원금(t - 1) + 실제 월 저축액(t)
+누적 이자(t) = 잔액(t) - 누적 원금(t)
+          </div>
+        </div>
+        <div>
+          <strong>4) 커피 하루 한 잔(4,500원) 절약 비교선 &amp; 사건 규칙</strong>
+          <div class="formula-code">
+커피 절약 월 추가 저축 = 4,500원 × 30일 = 13.5만 원/월 (동일 월 이율 r 복리 적용)
+• 매년 연봉 5% 인상: 해가 바뀔 때마다 연봉 × 1.05 적용 후 세후·저축 재계산
+• 3년차 이사·월세 +20만: 25개월차부터 월 고정비 +20만 원
+• 5년차 목돈 지출 -1,000만: 49개월차 시작 시 잔액에서 1,000만 원 차감 (최소 0원)
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <!-- ==================== 7. 푸터 ==================== -->
+    <footer class="footer">
+      <p class="disclaimer">재미로 보는 근사치 — 금융 조언이 아닙니다</p>
+      <p class="ai-credit">이 시뮬레이터는 AI의 도움을 받아 만들었습니다</p>
+    </footer>
+  </div>
+
+  <!-- 토스트 알림 -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ========================================================================
+         1. 상태(State) 정의 — 처음 열었을 때의 기본값 포함
+         ======================================================================== */
+      const DEFAULTS = {
+        salary: 3200,      // 만 원
+        fixed: 70,         // 만 원
+        living: 60,        // 만 원
+        saveRate: 40,      // %
+        interest: 3.5,     // %
+        goal: 10000,       // 만 원 (1억)
+        events: {
+          raise: false,    // 매년 연봉 5% 인상
+          rent: false,     // 3년차 월세 +20만
+          emergency: false // 5년차 목돈 -1,000만
+        }
+      };
+
+      const state = {
+        salary: DEFAULTS.salary,
+        fixed: DEFAULTS.fixed,
+        living: DEFAULTS.living,
+        saveRate: DEFAULTS.saveRate,
+        interest: DEFAULTS.interest,
+        goal: DEFAULTS.goal,
+        events: { ...DEFAULTS.events },
+        soundOn: true,
+        isPlaying: true,
+        speed: 1,          // 1, 2, 4
+        progress: 0,       // 0.0 ~ 10.0 (연 단위 애니메이션 진행도)
+        lastYearTick: 0,   // 효과음 트리거용
+        goalChimed: false, // 목표 도달 효과음 중복 방지
+        flagPhase: 0,      // 깃발 반짝임 애니메이션 위상
+        hoverYear: -1,     // 0..9 (마우스/터치 선택 막대)
+        slotA: null,
+        slotB: null
+      };
+
+      let simData = null; // 현재 계산 결과 캐시
+
+      /* ========================================================================
+         2. DOM 요소 참조
+         ======================================================================== */
+      const el = {
+        slSalary: document.getElementById("slSalary"),
+        slFixed: document.getElementById("slFixed"),
+        slLiving: document.getElementById("slLiving"),
+        slSaveRate: document.getElementById("slSaveRate"),
+        slInterest: document.getElementById("slInterest"),
+        dispSalary: document.getElementById("dispSalary"),
+        dispFixed: document.getElementById("dispFixed"),
+        dispLiving: document.getElementById("dispLiving"),
+        dispSaveRate: document.getElementById("dispSaveRate"),
+        dispInterest: document.getElementById("dispInterest"),
+        valNetMonthly: document.getElementById("valNetMonthly"),
+        subNetDetail: document.getElementById("subNetDetail"),
+        valSurplus: document.getElementById("valSurplus"),
+        subSavingActual: document.getElementById("subSavingActual"),
+        valTotal10: document.getElementById("valTotal10"),
+        subInterest10: document.getElementById("subInterest10"),
+        valGoalReach: document.getElementById("valGoalReach"),
+        subGoalTarget: document.getElementById("subGoalTarget"),
+        coffeeExtraText: document.getElementById("coffeeExtraText"),
+        coffeeTotalDetail: document.getElementById("coffeeTotalDetail"),
+        goalProgressFill: document.getElementById("goalProgressFill"),
+        goalSummaryText: document.getElementById("goalSummaryText"),
+        simYearBadge: document.getElementById("simYearBadge"),
+        canvasBox: document.getElementById("canvasBox"),
+        canvas: document.getElementById("assetCanvas"),
+        tooltip: document.getElementById("chartTooltip"),
+        playPauseBtn: document.getElementById("playPauseBtn"),
+        restartBtn: document.getElementById("restartBtn"),
+        resetDefaultBtn: document.getElementById("resetDefaultBtn"),
+        soundToggleBtn: document.getElementById("soundToggleBtn"),
+        evRaiseBtn: document.getElementById("evRaiseBtn"),
+        evRentBtn: document.getElementById("evRentBtn"),
+        evEmergencyBtn: document.getElementById("evEmergencyBtn"),
+        saveABtn: document.getElementById("saveABtn"),
+        saveBBtn: document.getElementById("saveBBtn"),
+        compareABBtn: document.getElementById("compareABBtn"),
+        exportPngBtn: document.getElementById("exportPngBtn"),
+        abPanel: document.getElementById("abPanel"),
+        slotAContent: document.getElementById("slotAContent"),
+        slotBContent: document.getElementById("slotBContent"),
+        loadABtn: document.getElementById("loadABtn"),
+        loadBBtn: document.getElementById("loadBBtn"),
+        abDiffBanner: document.getElementById("abDiffBanner"),
+        toast: document.getElementById("toast")
+      };
+
+      const speedBtns = Array.from(document.querySelectorAll(".speed-btn"));
+      const goalBtns = Array.from(document.querySelectorAll(".goal-btn"));
+
+      /* ========================================================================
+         3. Web Audio API 효과음 엔진 (외부 파일/라이브러리 없음)
+         ======================================================================== */
+      let audioCtx = null;
+      let lastSliderSoundTime = 0;
+
+      function ensureAudio() {
+        if (!state.soundOn) return null;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === "suspended") {
+            audioCtx.resume();
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function playTone(freq, duration, type = "sine", gainVal = 0.08, delay = 0) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        try {
+          const now = ctx.currentTime + delay;
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.0001, now);
+          gain.gain.exponentialRampToValueAtTime(gainVal, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (e) {
+          // 오디오 재생 불가 환경 무시
+        }
+      }
+
+      function sfxClick() {
+        playTone(520, 0.06, "triangle", 0.06);
+      }
+
+      function sfxSlider() {
+        const now = performance.now();
+        if (now - lastSliderSoundTime < 70) return;
+        lastSliderSoundTime = now;
+        playTone(380 + Math.random() * 60, 0.04, "sine", 0.035);
+      }
+
+      function sfxYearTick(yearIdx) {
+        // 1~10년차로 올라갈수록 부드럽게 음정이 높아짐
+        const scale = [293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99];
+        const freq = scale[Math.min(yearIdx, scale.length - 1)] || 440;
+        playTone(freq, 0.09, "triangle", 0.045);
+      }
+
+      function sfxGoalChime() {
+        // 목표 도달 시 반짝이는 화음
+        playTone(523.25, 0.18, "triangle", 0.09, 0);
+        playTone(659.25, 0.22, "triangle", 0.09, 0.07);
+        playTone(783.99, 0.26, "triangle", 0.09, 0.14);
+        playTone(1046.5, 0.36, "sine", 0.1, 0.22);
+      }
+
+      function sfxEventToggle(active) {
+        if (active) {
+          playTone(440, 0.08, "triangle", 0.07, 0);
+          playTone(660, 0.12, "triangle", 0.07, 0.06);
+        } else {
+          playTone(440, 0.08, "triangle", 0.06, 0);
+          playTone(330, 0.1, "triangle", 0.06, 0.05);
+        }
+      }
+
+      /* ========================================================================
+         4. 숫자 포맷 & 토스트 유틸리티
+         ======================================================================== */
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toast.textContent = msg;
+        el.toast.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toast.classList.remove("show");
+        }, 2200);
+      }
+
+      // 만 원 단위를 읽기 좋은 한국어 금액으로 변환 (예: 13450 -> "1억 3,450만 원")
+      function formatManwon(val, compact = false) {
+        const sign = val < 0 ? "-" : "";
+        const abs = Math.round(Math.abs(val));
+        if (abs >= 10000) {
+          const eok = Math.floor(abs / 10000);
+          const rem = abs % 10000;
+          if (compact) {
+            if (rem === 0) return `${sign}${eok}억`;
+            const dec = (abs / 10000).toFixed(1).replace(/\.0$/, "");
+            return `${sign}${dec}억`;
+          }
+          if (rem === 0) return `${sign}${eok}억 원`;
+          return `${sign}${eok}억 ${rem.toLocaleString("ko-KR")}만 원`;
+        }
+        return compact ? `${sign}${abs.toLocaleString("ko-KR")}만` : `${sign}${abs.toLocaleString("ko-KR")}만 원`;
+      }
+
+      function formatMonthToYM(monthNum) {
+        if (!monthNum) return "10년 내 미달";
+        const y = Math.floor((monthNum - 1) / 12) + 1;
+        const m = ((monthNum - 1) % 12) + 1;
+        return `${y}년 ${m}개월차`;
+      }
+
+      /* ========================================================================
+         5. 핵심 금융 시뮬레이션 계산 로직
+         ======================================================================== */
+      function calcMonthlyNet(annualManwon) {
+        const grossMonthly = annualManwon / 12;
+        const insuranceRate = 0.094; // 4대 보험 약 9.4%
+        const incomeTaxRate = 0.012 + Math.max(0, (annualManwon - 2400) / 2600) * 0.043;
+        const totalDeductionRate = insuranceRate + incomeTaxRate;
+        const netMonthly = grossMonthly * (1 - totalDeductionRate);
+        return {
+          grossMonthly,
+          totalDeductionRate,
+          netMonthly
+        };
+      }
+
+      function runSimulation(cfg) {
+        const monthlyRate = (cfg.interest / 100) / 12;
+        const coffeeMonthly = 13.5; // 4,500원 × 30일 = 135,000원 = 13.5만 원
+
+        // 1년차 기준 첫 달 지표 (상단 카드용)
+        const firstMonthNetObj = calcMonthlyNet(cfg.salary);
+        const firstSurplus = firstMonthNetObj.netMonthly - cfg.fixed - cfg.living;
+        const firstDesiredSave = firstMonthNetObj.netMonthly * (cfg.saveRate / 100);
+        const firstActualSave = Math.max(0, Math.min(firstSurplus, firstDesiredSave));
+
+        let balance = 0;
+        let principal = 0;
+        let coffeeBalance = 0;
+
+        let goalMonth = null;
+        let goalYearIdx = -1; // 0..9
+        let coffeeGoalMonth = null;
+
+        const years = []; // 1년차~10년차 스냅샷
+
+        for (let y = 1; y <= 10; y++) {
+          const yearSalary = cfg.events.raise
+            ? cfg.salary * Math.pow(1.05, y - 1)
+            : cfg.salary;
+          const yearFixed = (cfg.events.rent && y >= 3)
+            ? cfg.fixed + 20
+            : cfg.fixed;
+
+          const netObj = calcMonthlyNet(yearSalary);
+          const surplus = netObj.netMonthly - yearFixed - cfg.living;
+          const desiredSave = netObj.netMonthly * (cfg.saveRate / 100);
+          const monthlySave = Math.max(0, Math.min(surplus, desiredSave));
+
+          for (let m = 1; m <= 12; m++) {
+            const globalMonth = (y - 1) * 12 + m;
+
+            // 5년차 시작 시 목돈 지출 사건 (-1,000만 원)
+            if (cfg.events.emergency && globalMonth === 49) {
+              balance = Math.max(0, balance - 1000);
+              coffeeBalance = Math.max(0, coffeeBalance - 1000);
+              principal = Math.min(principal, balance);
+            }
+
+            // 월 복리 적용
+            balance = balance * (1 + monthlyRate) + monthlySave;
+            principal += monthlySave;
+
+            coffeeBalance = coffeeBalance * (1 + monthlyRate) + (monthlySave + coffeeMonthly);
+
+            if (goalMonth === null && balance >= cfg.goal) {
+              goalMonth = globalMonth;
+              goalYearIdx = y - 1;
+            }
+            if (coffeeGoalMonth === null && coffeeBalance >= cfg.goal) {
+              coffeeGoalMonth = globalMonth;
+            }
+          }
+
+          const interest = Math.max(0, balance - principal);
+          years.push({
+            year: y,
+            salary: yearSalary,
+            monthlySave,
+            principal,
+            interest,
+            total: balance,
+            coffeeTotal: coffeeBalance
+          });
+        }
+
+        const last = years[9];
+        return {
+          cfg: JSON.parse(JSON.stringify(cfg)),
+          firstNet: firstMonthNetObj.netMonthly,
+          firstDeductionRate: firstMonthNetObj.totalDeductionRate,
+          firstSurplus,
+          firstDesiredSave,
+          firstActualSave,
+          cappedBySurplus: firstSurplus > 0 && firstDesiredSave > firstSurplus + 0.01,
+          years,
+          total10: last.total,
+          principal10: last.principal,
+          interest10: last.interest,
+          coffeeTotal10: last.coffeeTotal,
+          coffeeDiff10: last.coffeeTotal - last.total,
+          goalMonth,
+          goalYearIdx,
+          coffeeGoalMonth
+        };
+      }
+
+      /* ========================================================================
+         6. UI 텍스트 & 카드 업데이트
+         ======================================================================== */
+      function updateUI() {
+        simData = runSimulation({
+          salary: state.salary,
+          fixed: state.fixed,
+          living: state.living,
+          saveRate: state.saveRate,
+          interest: state.interest,
+          goal: state.goal,
+          events: state.events
+        });
+
+        // 슬라이더 수치 표시
+        el.dispSalary.textContent = `${state.salary.toLocaleString("ko-KR")}만 원`;
+        el.dispFixed.textContent = `${state.fixed.toLocaleString("ko-KR")}만 원`;
+        el.dispLiving.textContent = `${state.living.toLocaleString("ko-KR")}만 원`;
+        el.dispSaveRate.textContent = `${state.saveRate}%`;
+        el.dispInterest.textContent = `${state.interest.toFixed(1)}%`;
+
+        // 상단 4개 요약 카드
+        el.valNetMonthly.textContent = formatManwon(simData.firstNet);
+        el.subNetDetail.textContent = `대략 공제율 ${(simData.firstDeductionRate * 100).toFixed(1)}% 적용`;
+
+        el.valSurplus.textContent = formatManwon(simData.firstSurplus);
+        if (simData.firstSurplus <= 0) {
+          el.subSavingActual.textContent = "적자 상태! 지출을 줄여보세요";
+          el.subSavingActual.classList.add("warn");
+        } else if (simData.cappedBySurplus) {
+          el.subSavingActual.textContent = `실제 저축 ${formatManwon(simData.firstActualSave)} (남는 돈 한도)`;
+          el.subSavingActual.classList.remove("warn");
+        } else {
+          el.subSavingActual.textContent = `실제 월 저축액: ${formatManwon(simData.firstActualSave)}`;
+          el.subSavingActual.classList.remove("warn");
+        }
+
+        el.valTotal10.textContent = formatManwon(simData.total10);
+        el.subInterest10.textContent = `원금 ${formatManwon(simData.principal10, true)} + 이자 ${formatManwon(simData.interest10, true)}`;
+
+        el.subGoalTarget.textContent = `목표: ${formatManwon(state.goal)}`;
+        if (simData.goalMonth) {
+          el.valGoalReach.textContent = formatMonthToYM(simData.goalMonth);
+        } else {
+          const pct = Math.min(99, Math.round((simData.total10 / state.goal) * 100));
+          el.valGoalReach.textContent = `미달 (${pct}%)`;
+        }
+
+        // 커피 비교 카드
+        el.coffeeExtraText.textContent = `+${formatManwon(simData.coffeeDiff10)} 더 쌓여요`;
+        let coffeeGoalMsg = "";
+        if (simData.goalMonth && simData.coffeeGoalMonth) {
+          const faster = simData.goalMonth - simData.coffeeGoalMonth;
+          coffeeGoalMsg = faster > 0
+            ? `목표 도달도 ${faster}개월 더 빨라져요!`
+            : `목표 도달 시점은 비슷해요.`;
+        } else if (!simData.goalMonth && simData.coffeeGoalMonth) {
+          coffeeGoalMsg = `커피만 줄여도 ${formatMonthToYM(simData.coffeeGoalMonth)}에 목표 달성!`;
+        } else {
+          coffeeGoalMsg = `10년 내 목표 도달엔 추가 저축이 필요해요.`;
+        }
+        el.coffeeTotalDetail.textContent = `커피 절약 시 10년 자산 ${formatManwon(simData.coffeeTotal10)} · ${coffeeGoalMsg}`;
+
+        // 목표 진행률 카드
+        const pctRaw = (simData.total10 / state.goal) * 100;
+        const pctBar = Math.max(0, Math.min(100, pctRaw));
+        el.goalProgressFill.style.width = `${pctBar.toFixed(1)}%`;
+
+        if (simData.goalMonth) {
+          el.goalSummaryText.innerHTML =
+            `🎉 <strong>${formatMonthToYM(simData.goalMonth)}</strong>에 목표 <strong>${formatManwon(state.goal)}</strong>에 닿아요! (10년 달성률 ${Math.round(pctRaw)}%)`;
+        } else {
+          const lack = Math.max(0, state.goal - simData.total10);
+          el.goalSummaryText.innerHTML =
+            `10년 뒤 목표까지 <strong>${formatManwon(lack)}</strong> 모자라요. 저축 비율이나 금리를 올려 보세요.`;
+        }
+
+        // 사건 버튼 UI 동기화
+        syncEventBtn(el.evRaiseBtn, state.events.raise);
+        syncEventBtn(el.evRentBtn, state.events.rent);
+        syncEventBtn(el.evEmergencyBtn, state.events.emergency);
+      }
+
+      function syncEventBtn(btn, isOn) {
+        btn.classList.toggle("active", isOn);
+        btn.setAttribute("aria-pressed", String(isOn));
+        const tag = btn.querySelector(".ev-tag");
+        if (tag) tag.textContent = isOn ? "적용됨" : "꺼짐";
+      }
+
+      /* ========================================================================
+         7. Canvas 막대 그래프 + 커피 비교선 + 목표 깃발 반짝임 직접 그리기
+         ======================================================================== */
+      let barRects = []; // 툴팁 히트 테스트용 막대 좌표
+
+      function resizeCanvas() {
+        const rect = el.canvasBox.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        el.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        el.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+        drawChart();
+      }
+
+      function drawRoundedRectTop(ctx, x, y, w, h, r) {
+        if (h <= 0 || w <= 0) return;
+        const rad = Math.min(r, w / 2, h);
+        ctx.beginPath();
+        ctx.moveTo(x, y + h);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h);
+        ctx.closePath();
+      }
+
+      function drawSparklingFlag(ctx, x, y, phase) {
+        ctx.save();
+        const bob = Math.sin(phase * 3.2) * 2.5;
+        ctx.translate(x, y + bob);
+
+        // 깃대
+        ctx.strokeStyle = "#222222";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -24);
+        ctx.stroke();
+
+        // 깃발 삼각형
+        ctx.fillStyle = "#e46f54";
+        ctx.beginPath();
+        ctx.moveTo(0, -24);
+        ctx.lineTo(18, -18);
+        ctx.lineTo(0, -11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // 반짝이 별빛 (위상에 따라 크기와 투명도 변화)
+        const sparkle = 0.45 + 0.55 * Math.abs(Math.sin(phase * 4.5));
+        const rays = [
+          { dx: -9, dy: -22, r: 4.5 * sparkle, col: "#f5cd5c" },
+          { dx: 18, dy: -26, r: 5.5 * (1.2 - sparkle * 0.5), col: "#f5cd5c" },
+          { dx: 12, dy: -7,  r: 3.5 * sparkle, col: "#e46f54" }
+        ];
+
+        rays.forEach((star) => {
+          ctx.save();
+          ctx.translate(star.dx, star.dy);
+          ctx.fillStyle = star.col;
+          ctx.strokeStyle = "#222222";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          const r = star.r;
+          ctx.moveTo(0, -r);
+          ctx.quadraticCurveTo(0, 0, r, 0);
+          ctx.quadraticCurveTo(0, 0, 0, r);
+          ctx.quadraticCurveTo(0, 0, -r, 0);
+          ctx.quadraticCurveTo(0, 0, 0, -r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        ctx.restore();
+      }
+
+      function drawChartOnContext(ctx, width, height, data, progress, flagPhase, hoverYear) {
+        ctx.clearRect(0, 0, width, height);
+
+        const isNarrow = width < 420;
+        const pad = {
+          top: 40,
+          right: isNarrow ? 14 : 24,
+          bottom: 34,
+          left: isNarrow ? 46 : 62
+        };
+
+        const plotW = Math.max(10, width - pad.left - pad.right);
+        const plotH = Math.max(10, height - pad.top - pad.bottom);
+
+        // Y축 최대값 계산 (0으로 나누기 방지, 목표선과 커피선 모두 포함)
+        const maxDataVal = Math.max(
+          data.cfg.goal * 1.12,
+          data.coffeeTotal10 * 1.12,
+          data.total10 * 1.12,
+          2000
+        );
+        // 보기 좋은 눈금 단위로 올림
+        const stepUnit = maxDataVal > 15000 ? 5000 : (maxDataVal > 6000 ? 2000 : 1000);
+        const yMax = Math.ceil(maxDataVal / stepUnit) * stepUnit;
+
+        const yToPx = (val) => pad.top + plotH - (Math.max(0, val) / yMax) * plotH;
+
+        // 1. 가로 눈금선 & Y축 라벨
+        ctx.font = `700 ${isNarrow ? 10 : 11}px Pretendard, "Apple SD Gothic Neo", sans-serif`;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+
+        const tickCount = 4;
+        for (let i = 0; i <= tickCount; i++) {
+          const v = (yMax / tickCount) * i;
+          const py = yToPx(v);
+          ctx.strokeStyle = i === 0 ? "#222222" : "rgba(34, 34, 34, 0.12)";
+          ctx.lineWidth = i === 0 ? 1.8 : 1;
+          ctx.setLineDash(i === 0 ? [] : [4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, py);
+          ctx.lineTo(pad.left + plotW, py);
+          ctx.stroke();
+
+          ctx.fillStyle = "#6e685f";
+          ctx.fillText(v === 0 ? "0" : formatManwon(v, true), pad.left - 7, py);
+        }
+        ctx.setLineDash([]);
+
+        // 2. 목표 금액 가로 점선
+        const goalY = yToPx(data.cfg.goal);
+        if (goalY >= pad.top - 5 && goalY <= pad.top + plotH) {
+          ctx.save();
+          ctx.strokeStyle = "#e46f54";
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, goalY);
+          ctx.lineTo(pad.left + plotW, goalY);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 목표 라벨 스티커
+          const gText = `목표 ${formatManwon(data.cfg.goal, true)}`;
+          const tw = ctx.measureText(gText).width + 12;
+          const lx = pad.left + 6;
+          const ly = Math.max(pad.top + 2, goalY - 19);
+          ctx.fillStyle = "#fdf0ec";
+          ctx.strokeStyle = "#e46f54";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(lx, ly, tw, 17, 5) : ctx.rect(lx, ly, tw, 17);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = "#c84c31";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(gText, lx + 6, ly + 8.5);
+          ctx.restore();
+        }
+
+        // 3. 연도별 누적 막대 (원금 + 이자)
+        const colW = plotW / 10;
+        const barW = Math.max(12, Math.min(36, colW * 0.62));
+        const rects = [];
+
+        for (let i = 0; i < 10; i++) {
+          const item = data.years[i];
+          const cx = pad.left + colW * i + colW / 2;
+          const bx = cx - barW / 2;
+
+          // 해마다 차례로 자라는 애니메이션 계수 (0..1)
+          const rawGrow = Math.max(0, Math.min(1, progress - i));
+          // 부드러운 ease-out
+          const grow = 1 - Math.pow(1 - rawGrow, 3);
+
+          const totalH = ((item.total * grow) / yMax) * plotH;
+          const princH = ((item.principal * grow) / yMax) * plotH;
+          const interH = Math.max(0, totalH - princH);
+          const baseY = pad.top + plotH;
+          const topY = baseY - totalH;
+
+          rects.push({
+            index: i,
+            x: bx - 4,
+            y: pad.top,
+            w: barW + 8,
+            h: plotH,
+            cx,
+            topY
+          });
+
+          // 호버 배경 하이라이트
+          if (hoverYear === i) {
+            ctx.fillStyle = "rgba(245, 205, 92, 0.24)";
+            ctx.fillRect(pad.left + colW * i + 2, pad.top, colW - 4, plotH);
+          }
+
+          if (totalH > 0.5) {
+            // 스티커 느낌 그림자
+            ctx.fillStyle = "rgba(34, 34, 34, 0.14)";
+            drawRoundedRectTop(ctx, bx + 2.5, topY + 2, barW, Math.max(0, totalH - 2), 5);
+            ctx.fill();
+
+            // 원금 (아래층, 세이지 그린)
+            if (princH > 0.5) {
+              ctx.fillStyle = "#58966b";
+              if (interH < 1) {
+                drawRoundedRectTop(ctx, bx, baseY - princH, barW, princH, 5);
+              } else {
+                ctx.beginPath();
+                ctx.rect(bx, baseY - princH, barW, princH);
+              }
+              ctx.fill();
+            }
+
+            // 이자 (위층, 머스터드 옐로)
+            if (interH >= 1) {
+              ctx.fillStyle = "#f5cd5c";
+              drawRoundedRectTop(ctx, bx, topY, barW, interH, 5);
+              ctx.fill();
+            }
+
+            // 막대 외곽 잉크 테두리
+            ctx.strokeStyle = "#222222";
+            ctx.lineWidth = hoverYear === i ? 2.4 : 1.6;
+            drawRoundedRectTop(ctx, bx, topY, barW, totalH, 5);
+            ctx.stroke();
+
+            // 원금과 이자 경계선
+            if (interH >= 1 && princH > 2) {
+              ctx.beginPath();
+              ctx.moveTo(bx, baseY - princH);
+              ctx.lineTo(bx + barW, baseY - princH);
+              ctx.strokeStyle = "rgba(34, 34, 34, 0.45)";
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+
+          // X축 연도 라벨
+          ctx.fillStyle = hoverYear === i ? "#222222" : "#5a544c";
+          ctx.font = `${hoverYear === i ? "800" : "700"} ${isNarrow ? 10 : 11.5}px Pretendard, sans-serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "top";
+          ctx.fillText(isNarrow ? `${i + 1}년` : `${i + 1}년차`, cx, baseY + 8);
+        }
+
+        // 4. 커피 하루 한 잔 절약 비교선 (점선 + 포인트)
+        const visiblePoints = Math.min(10, Math.ceil(progress));
+        if (visiblePoints > 0) {
+          ctx.save();
+          ctx.strokeStyle = "#e46f54";
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([6, 4]);
+          ctx.lineJoin = "round";
+          ctx.beginPath();
+
+          const pts = [];
+          for (let i = 0; i < visiblePoints; i++) {
+            const rawGrow = Math.max(0, Math.min(1, progress - i));
+            const grow = 1 - Math.pow(1 - rawGrow, 3);
+            const cx = pad.left + colW * i + colW / 2;
+            const cy = yToPx(data.years[i].coffeeTotal * grow);
+            pts.push({ x: cx, y: cy });
+            if (i === 0) ctx.moveTo(cx, cy);
+            else ctx.lineTo(cx, cy);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // 점 찍기
+          pts.forEach((p, idx) => {
+            ctx.fillStyle = "#fffdf8";
+            ctx.strokeStyle = "#e46f54";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, idx === hoverYear ? 4.5 : 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          });
+          ctx.restore();
+        }
+
+        // 5. 목표 도달 해에 반짝이는 깃발 표시
+        if (data.goalYearIdx >= 0 && progress >= data.goalYearIdx + 0.75) {
+          const gi = data.goalYearIdx;
+          const cx = pad.left + colW * gi + colW / 2;
+          const grow = Math.min(1, progress - gi);
+          const barTop = yToPx(data.years[gi].total * grow);
+          const flagY = Math.max(pad.top + 24, barTop - 4);
+          drawSparklingFlag(ctx, cx, flagY, flagPhase);
+        }
+
+        // 6. 10년차 최종 금액 말풍선 (애니메이션 완료 시)
+        if (progress >= 9.95 && data.total10 > 0) {
+          const lastCx = pad.left + colW * 9 + colW / 2;
+          const lastTop = yToPx(data.total10);
+          const lbl = formatManwon(data.total10, true);
+          ctx.save();
+          ctx.font = `800 ${isNarrow ? 10 : 11}px Pretendard, sans-serif`;
+          const tw = ctx.measureText(lbl).width + 10;
+          const bx = Math.min(width - pad.right - tw, lastCx - tw / 2);
+          const by = Math.max(8, lastTop - 24);
+          ctx.fillStyle = "#222222";
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(bx, by, tw, 18, 6) : ctx.rect(bx, by, tw, 18);
+          ctx.fill();
+          ctx.fillStyle = "#fffdf8";
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText(lbl, bx + tw / 2, by + 9);
+          ctx.restore();
+        }
+
+        return rects;
+      }
+
+      function drawChart() {
+        if (!simData) return;
+        const ctx = el.canvas.getContext("2d");
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = el.canvas.width / dpr;
+        const height = el.canvas.height / dpr;
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        barRects = drawChartOnContext(
+          ctx,
+          width,
+          height,
+          simData,
+          state.progress,
+          state.flagPhase,
+          state.hoverYear
+        );
+        ctx.restore();
+      }
+
+      /* ========================================================================
+         8. 애니메이션 루프 (재생 · 일시정지 · 속도 · 깃발 반짝임)
+         ======================================================================== */
+      let lastFrameTime = performance.now();
+
+      function restartAnimation() {
+        state.progress = 0;
+        state.lastYearTick = 0;
+        state.goalChimed = false;
+        state.isPlaying = true;
+        updatePlayPauseBtn();
+      }
+
+      function updatePlayPauseBtn() {
+        el.playPauseBtn.textContent = state.isPlaying ? "⏸ 일시정지" : "▶ 재생";
+      }
+
+      function animate(now) {
+        const dt = Math.min(0.08, (now - lastFrameTime) / 1000);
+        lastFrameTime = now;
+
+        state.flagPhase += dt;
+
+        if (state.isPlaying && state.progress < 10) {
+          // 기본 ×1 속도 = 초당 2.4년 (약 4.1초에 10년 완료)
+          state.progress = Math.min(10, state.progress + dt * 2.4 * state.speed);
+
+          const completedYear = Math.floor(state.progress);
+          if (completedYear > state.lastYearTick && completedYear <= 10) {
+            state.lastYearTick = completedYear;
+            sfxYearTick(completedYear - 1);
+          }
+
+          if (
+            simData &&
+            simData.goalYearIdx >= 0 &&
+            !state.goalChimed &&
+            state.progress >= simData.goalYearIdx + 0.85
+          ) {
+            state.goalChimed = true;
+            sfxGoalChime();
+          }
+
+          if (state.progress >= 10) {
+            state.isPlaying = false;
+            updatePlayPauseBtn();
+          }
+        }
+
+        // 연차 배지 업데이트
+        if (state.progress >= 9.99) {
+          el.simYearBadge.textContent = "10년차 완료";
+        } else {
+          const curY = Math.max(1, Math.ceil(state.progress));
+          el.simYearBadge.textContent = `${curY}년차 자라는 중…`;
+        }
+
+        drawChart();
+        requestAnimationFrame(animate);
+      }
+
+      /* ========================================================================
+         9. 캔버스 호버/터치 툴팁 인터랙션
+         ======================================================================== */
+      function handlePointerOnCanvas(clientX, clientY) {
+        if (!simData || !barRects.length) return;
+        const rect = el.canvas.getBoundingClientRect();
+        const x = clientX - rect.left;
+        const y = clientY - rect.top;
+
+        let found = -1;
+        for (const r of barRects) {
+          if (x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h) {
+            found = r.index;
+            break;
+          }
+        }
+
+        state.hoverYear = found;
+        if (found >= 0) {
+          const item = simData.years[found];
+          el.tooltip.innerHTML = `
+            <div style="font-weight:800;color:#f5cd5c;margin-bottom:2px;">${item.year}년차 통장</div>
+            <div>총 자산: <strong>${formatManwon(item.total)}</strong></div>
+            <div>원금 ${formatManwon(item.principal, true)} · 이자 ${formatManwon(item.interest, true)}</div>
+            <div style="color:#ffae9a;">☕ 커피 절약 시: ${formatManwon(item.coffeeTotal)}</div>
+          `;
+          const tx = Math.max(82, Math.min(rect.width - 82, barRects[found].cx));
+          const ty = Math.max(76, Math.min(rect.height - 20, barRects[found].topY));
+          el.tooltip.style.left = `${tx}px`;
+          el.tooltip.style.top = `${ty}px`;
+          el.tooltip.classList.add("visible");
+        } else {
+          el.tooltip.classList.remove("visible");
+        }
+      }
+
+      el.canvas.addEventListener("mousemove", (e) => {
+        handlePointerOnCanvas(e.clientX, e.clientY);
+      });
+
+      el.canvas.addEventListener("mouseleave", () => {
+        state.hoverYear = -1;
+        el.tooltip.classList.remove("visible");
+      });
+
+      el.canvas.addEventListener("click", (e) => {
+        handlePointerOnCanvas(e.clientX, e.clientY);
+      });
+
+      /* ========================================================================
+         10. A · B 설정 저장 & 나란히 비교 기능
+         ======================================================================== */
+      function snapshotCurrent() {
+        return {
+          cfg: {
+            salary: state.salary,
+            fixed: state.fixed,
+            living: state.living,
+            saveRate: state.saveRate,
+            interest: state.interest,
+            goal: state.goal,
+            events: { ...state.events }
+          },
+          result: {
+            firstActualSave: simData.firstActualSave,
+            total10: simData.total10,
+            interest10: simData.interest10,
+            goalMonth: simData.goalMonth
+          }
+        };
+      }
+
+      function renderABPanel() {
+        const formatSlot = (snap) => {
+          const c = snap.cfg;
+          const r = snap.result;
+          const evs = [];
+          if (c.events.raise) evs.push("연봉+5%");
+          if (c.events.rent) evs.push("월세+20만");
+          if (c.events.emergency) evs.push("목돈-1천만");
+          return `
+            <div style="margin-bottom:6px;color:#5a544c;">
+              연봉 ${c.salary.toLocaleString()}만 · 고정 ${c.fixed}만 · 생활 ${c.living}만 · 저축 ${c.saveRate}% · 금리 ${c.interest.toFixed(1)}%
+              ${evs.length ? `<br/><span style="color:#c84c31;font-weight:700;">사건: ${evs.join(", ")}</span>` : ""}
+            </div>
+            <div style="font-size:15px;font-weight:900;color:#222;">10년 자산: ${formatManwon(r.total10)}</div>
+            <div>월 저축 ${formatManwon(r.firstActualSave)} · 이자 ${formatManwon(r.interest10)}</div>
+            <div>목표(${formatManwon(c.goal, true)}) 도달: <strong>${formatMonthToYM(r.goalMonth)}</strong></div>
+          `;
+        };
+
+        if (state.slotA) {
+          el.slotAContent.innerHTML = formatSlot(state.slotA);
+          el.loadABtn.style.display = "inline-flex";
+        }
+        if (state.slotB) {
+          el.slotBContent.innerHTML = formatSlot(state.slotB);
+          el.loadBBtn.style.display = "inline-flex";
+        }
+
+        if (state.slotA && state.slotB) {
+          const diff = state.slotB.result.total10 - state.slotA.result.total10;
+          const winner = diff > 0 ? "🅱️ 시나리오 B" : (diff < 0 ? "🅰️ 시나리오 A" : "두 시나리오");
+          el.abDiffBanner.style.display = "block";
+          el.abDiffBanner.textContent = diff === 0
+            ? "두 시나리오의 10년 뒤 자산이 똑같습니다."
+            : `${winner}가 10년 뒤 ${formatManwon(Math.abs(diff))} 더 많아요!`;
+        } else {
+          el.abDiffBanner.style.display = "none";
+        }
+      }
+
+      function applySnapshot(snap) {
+        if (!snap) return;
+        const c = snap.cfg;
+        state.salary = c.salary;
+        state.fixed = c.fixed;
+        state.living = c.living;
+        state.saveRate = c.saveRate;
+        state.interest = c.interest;
+        state.goal = c.goal;
+        state.events = { ...c.events };
+
+        el.slSalary.value = state.salary;
+        el.slFixed.value = state.fixed;
+        el.slLiving.value = state.living;
+        el.slSaveRate.value = state.saveRate;
+        el.slInterest.value = state.interest;
+
+        goalBtns.forEach((b) => {
+          b.classList.toggle("active", Number(b.dataset.goal) === state.goal);
+        });
+
+        updateUI();
+        restartAnimation();
+      }
+
+      /* ========================================================================
+         11. 한 장 결과 카드 그림(PNG) 저장 (Offscreen Canvas 직접 그리기)
+         ======================================================================== */
+      function exportResultPNG() {
+        try {
+          const W = 1080;
+          const H = 760;
+          const off = document.createElement("canvas");
+          off.width = W;
+          off.height = H;
+          const ctx = off.getContext("2d");
+
+          // 종이 배경
+          ctx.fillStyle = "#f6f1e7";
+          ctx.fillRect(0, 0, W, H);
+
+          // 미세 도트 패턴
+          ctx.fillStyle = "rgba(34,34,34,0.06)";
+          for (let x = 14; x < W; x += 22) {
+            for (let y = 14; y < H; y += 22) {
+              ctx.fillRect(x, y, 1.5, 1.5);
+            }
+          }
+
+          // 외곽 스티커 카드 프레임
+          ctx.fillStyle = "#222222";
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(38, 38, W - 68, H - 68, 22) : ctx.rect(38, 38, W - 68, H - 68);
+          ctx.fill();
+
+          ctx.fillStyle = "#fffdf8";
+          ctx.strokeStyle = "#222222";
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(30, 30, W - 68, H - 68, 22) : ctx.rect(30, 30, W - 68, H - 68);
+          ctx.fill();
+          ctx.stroke();
+
+          // 제목
+          ctx.fillStyle = "#222222";
+          ctx.font = '800 34px Pretendard, "Apple SD Gothic Neo", sans-serif';
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText("첫 월급 10년 시뮬레이터 결과 카드", 64, 58);
+
+          // 조건 요약 한 줄
+          ctx.fillStyle = "#5a544c";
+          ctx.font = '600 17px Pretendard, "Apple SD Gothic Neo", sans-serif';
+          const evList = [];
+          if (state.events.raise) evList.push("매년 연봉 +5%");
+          if (state.events.rent) evList.push("3년차 월세 +20만");
+          if (state.events.emergency) evList.push("5년차 -1,000만");
+          const evTxt = evList.length ? ` · 사건: ${evList.join(", ")}` : "";
+          ctx.fillText(
+            `연봉 ${state.salary.toLocaleString()}만 · 고정비 ${state.fixed}만 · 생활비 ${state.living}만 · 저축 ${state.saveRate}% · 금리 ${state.interest.toFixed(1)}%${evTxt}`,
+            64,
+            106
+          );
+
+          // 상단 요약 4박스
+          const cards = [
+            { label: "월 실수령액", val: formatManwon(simData.firstNet), bg: "#fff9e6" },
+            { label: "매달 남는 돈", val: formatManwon(simData.firstSurplus), bg: "#eef7f0" },
+            { label: "10년 뒤 자산", val: formatManwon(simData.total10), bg: "#eef5fa" },
+            { label: `목표(${formatManwon(state.goal, true)})`, val: formatMonthToYM(simData.goalMonth), bg: "#fdf0ec" }
+          ];
+          const cw = 224;
+          const gap = 16;
+          cards.forEach((c, i) => {
+            const x = 64 + i * (cw + gap);
+            const y = 148;
+            ctx.fillStyle = c.bg;
+            ctx.strokeStyle = "#222222";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect ? ctx.roundRect(x, y, cw, 82, 14) : ctx.rect(x, y, cw, 82);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = "#6e685f";
+            ctx.font = '700 14px Pretendard, sans-serif';
+            ctx.fillText(c.label, x + 16, y + 15);
+
+            ctx.fillStyle = "#222222";
+            ctx.font = '800 22px Pretendard, sans-serif';
+            ctx.fillText(c.val, x + 16, y + 42);
+          });
+
+          // 가운데 10년 막대 그래프 영역
+          ctx.save();
+          ctx.translate(64, 252);
+          ctx.fillStyle = "#fffefb";
+          ctx.strokeStyle = "#222222";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect ? ctx.roundRect(0, 0, 944, 340, 14) : ctx.rect(0, 0, 944, 340);
+          ctx.fill();
+          ctx.stroke();
+          drawChartOnContext(ctx, 944, 340, simData, 10, 0.8, -1);
+          ctx.restore();
+
+          // 하단 커피 비교 문구
+          ctx.fillStyle = "#c84c31";
+          ctx.font = '800 20px Pretendard, sans-serif';
+          ctx.fillText(
+            `☕ 하루 커피 한 잔(4,500원)을 줄이면 10년 뒤 +${formatManwon(simData.coffeeDiff10)} (총 ${formatManwon(simData.coffeeTotal10)})`,
+            64,
+            614
+          );
+
+          // 푸터 고지
+          ctx.fillStyle = "#787269";
+          ctx.font = '600 14px Pretendard, sans-serif';
+          ctx.fillText("재미로 보는 근사치 — 금융 조언이 아닙니다 · 이 시뮬레이터는 AI의 도움을 받아 만들었습니다", 64, 656);
+
+          const link = document.createElement("a");
+          link.download = `첫월급_10년_시뮬레이터_${state.salary}만.png`;
+          link.href = off.toDataURL("image/png");
+          link.click();
+          sfxGoalChime();
+          showToast("결과 카드 그림(PNG)을 저장했어요!");
+        } catch (err) {
+          showToast("이미지 저장 중 문제가 생겼어요.");
+        }
+      }
+
+      /* ========================================================================
+         12. 이벤트 리스너 연결
+         ======================================================================== */
+      let sliderReplayTimer = null;
+      function onSliderInput() {
+        state.salary = Number(el.slSalary.value);
+        state.fixed = Number(el.slFixed.value);
+        state.living = Number(el.slLiving.value);
+        state.saveRate = Number(el.slSaveRate.value);
+        state.interest = Number(el.slInterest.value);
+
+        sfxSlider();
+        updateUI();
+
+        // 슬라이더 조작 시 막대가 해마다 차례로 다시 자라도록 재시작
+        clearTimeout(sliderReplayTimer);
+        sliderReplayTimer = setTimeout(() => {
+          restartAnimation();
+        }, 90);
+      }
+
+      [el.slSalary, el.slFixed, el.slLiving, el.slSaveRate, el.slInterest].forEach((input) => {
+        input.addEventListener("input", onSliderInput);
+      });
+
+      // 재생 / 일시정지
+      el.playPauseBtn.addEventListener("click", () => {
+        sfxClick();
+        if (!state.isPlaying && state.progress >= 10) {
+          restartAnimation();
+        } else {
+          state.isPlaying = !state.isPlaying;
+          updatePlayPauseBtn();
+        }
+      });
+
+      // 처음부터
+      el.restartBtn.addEventListener("click", () => {
+        sfxClick();
+        restartAnimation();
+      });
+
+      // 속도 단추 (×1, ×2, ×4)
+      speedBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sfxClick();
+          state.speed = Number(btn.dataset.speed);
+          speedBtns.forEach((b) => b.classList.toggle("active", b === btn));
+        });
+      });
+
+      // 목표 금액 칩
+      goalBtns.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sfxClick();
+          state.goal = Number(btn.dataset.goal);
+          goalBtns.forEach((b) => b.classList.toggle("active", b === btn));
+          updateUI();
+          restartAnimation();
+        });
+      });
+
+      // 사건 단추 3개
+      el.evRaiseBtn.addEventListener("click", () => {
+        state.events.raise = !state.events.raise;
+        sfxEventToggle(state.events.raise);
+        updateUI();
+        restartAnimation();
+      });
+
+      el.evRentBtn.addEventListener("click", () => {
+        state.events.rent = !state.events.rent;
+        sfxEventToggle(state.events.rent);
+        updateUI();
+        restartAnimation();
+      });
+
+      el.evEmergencyBtn.addEventListener("click", () => {
+        state.events.emergency = !state.events.emergency;
+        sfxEventToggle(state.events.emergency);
+        updateUI();
+        restartAnimation();
+      });
+
+      // 기본값 복원
+      el.resetDefaultBtn.addEventListener("click", () => {
+        sfxClick();
+        state.salary = DEFAULTS.salary;
+        state.fixed = DEFAULTS.fixed;
+        state.living = DEFAULTS.living;
+        state.saveRate = DEFAULTS.saveRate;
+        state.interest = DEFAULTS.interest;
+        state.goal = DEFAULTS.goal;
+        state.events = { ...DEFAULTS.events };
+
+        el.slSalary.value = state.salary;
+        el.slFixed.value = state.fixed;
+        el.slLiving.value = state.living;
+        el.slSaveRate.value = state.saveRate;
+        el.slInterest.value = state.interest;
+        goalBtns.forEach((b) => b.classList.toggle("active", Number(b.dataset.goal) === state.goal));
+
+        updateUI();
+        restartAnimation();
+        showToast("처음 기본값으로 되돌렸어요.");
+      });
+
+      // 소리 켜기/끄기
+      el.soundToggleBtn.addEventListener("click", () => {
+        state.soundOn = !state.soundOn;
+        el.soundToggleBtn.textContent = state.soundOn ? "🔊 소리 켜짐" : "🔇 소리 꺼짐";
+        el.soundToggleBtn.setAttribute("aria-pressed", String(state.soundOn));
+        if (state.soundOn) sfxClick();
+      });
+
+      // A · B 저장 및 비교
+      el.saveABtn.addEventListener("click", () => {
+        sfxClick();
+        state.slotA = snapshotCurrent();
+        el.abPanel.classList.add("open");
+        renderABPanel();
+        showToast("현재 설정을 시나리오 A에 저장했어요.");
+      });
+
+      el.saveBBtn.addEventListener("click", () => {
+        sfxClick();
+        state.slotB = snapshotCurrent();
+        el.abPanel.classList.add("open");
+        renderABPanel();
+        showToast("현재 설정을 시나리오 B에 저장했어요.");
+      });
+
+      el.compareABBtn.addEventListener("click", () => {
+        sfxClick();
+        el.abPanel.classList.toggle("open");
+        renderABPanel();
+      });
+
+      el.loadABtn.addEventListener("click", () => {
+        sfxClick();
+        applySnapshot(state.slotA);
+        showToast("시나리오 A 설정을 불러왔어요.");
+      });
+
+      el.loadBBtn.addEventListener("click", () => {
+        sfxClick();
+        applySnapshot(state.slotB);
+        showToast("시나리오 B 설정을 불러왔어요.");
+      });
+
+      // PNG 저장
+      el.exportPngBtn.addEventListener("click", exportResultPNG);
+
+      // 반응형 캔버스 리사이즈 감지
+      if (typeof ResizeObserver !== "undefined") {
+        const ro = new ResizeObserver(() => resizeCanvas());
+        ro.observe(el.canvasBox);
+      } else {
+        window.addEventListener("resize", resizeCanvas);
+      }
+
+      /* ========================================================================
+         13. 초기화 실행
+         ======================================================================== */
+      window.addEventListener("load", () => {
+        updateUI();
+        resizeCanvas();
+        restartAnimation();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
